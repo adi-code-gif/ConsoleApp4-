@@ -4,7 +4,7 @@ using System.Text;
 
 namespace ConsoleApp4_практика_Тундук.Models
 {
-    public class User
+     public class User
     {
        
         private string _name = string.Empty;
