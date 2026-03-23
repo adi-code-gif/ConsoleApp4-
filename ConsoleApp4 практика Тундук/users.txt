@@ -1,0 +1,3 @@
+Adilet,19
+SuperAdmin,25
+Manager_Bishkek,22
