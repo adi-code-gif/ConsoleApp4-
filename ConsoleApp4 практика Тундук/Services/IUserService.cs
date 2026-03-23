@@ -10,6 +10,10 @@ using System.Text;
         {
             void AddUser(User user);
             void ShowAllUsers();
+            void SaveToFile(string filename);
+            // Новый метод
+            void LoadFromFile(string filename);
+            //Новый метод
         }
     }
 
