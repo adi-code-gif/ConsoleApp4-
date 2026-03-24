@@ -1,9 +1,9 @@
-﻿using ConsoleApp4_практика_Тундук.Models;
-using System;
+﻿using System;
 using System.Collections.Generic;
-using System.Text;
+using System.IO;
+using System.Linq;
 using ConsoleApp4_практика_Тундук.Models;
-using System.IO; // ОБЯЗАТЕЛЬНО добавь это для работы с файлами
+using Npgsql; 
 
 namespace ConsoleApp4_практика_Тундук.Services
 {
@@ -11,50 +11,97 @@ namespace ConsoleApp4_практика_Тундук.Services
     {
         private List<User> _users = new List<User>();
 
+        
+        private string connString = "Host=localhost;Username=postgres;Password=1980;Database=postgres";
+
         public void AddUser(User user)
         {
-            if (string.IsNullOrEmpty(user.Name)) return;
+            if (string.IsNullOrWhiteSpace(user.Name) || user.Age <= 0)
+            {
+                Console.WriteLine("[Ошибка] Некорректные данные пользователя.");
+                return;
+            }
             _users.Add(user);
+            Console.WriteLine($"[Система] Пользователь {user.Name} добавлен в список.");
         }
 
         public void ShowAllUsers()
         {
-            foreach (var user in _users) user.GetInfo();
-        }
-
-        // СОХРАНЕНИЕ
-        public void SaveToFile(string fileName)
-        {
-            using (StreamWriter writer = new StreamWriter(fileName))
+            if (_users.Count == 0)
             {
-                foreach (var user in _users)
-                {
-                    // Записываем просто имя и возраст через запятую
-                    writer.WriteLine($"{user.Name},{user.Age}");
-                }
+                Console.WriteLine("Список пуст.");
+                return;
             }
-            Console.WriteLine($"\n[Файл] Данные успешно сохранены в {fileName}");
-        }
-
-        // ЗАГРУЗКА
-        public void LoadFromFile(string fileName)
-        {
-            if (!File.Exists(fileName)) return;
-
-            _users.Clear(); // Очищаем текущий список перед загрузкой
-            string[] lines = File.ReadAllLines(fileName);
-
-            foreach (var line in lines)
+            foreach (var user in _users)
             {
-                string[] data = line.Split(',');
-                if (data.Length == 2)
-                {
-                    _users.Add(new User { Name = data[0], Age = int.Parse(data[1]) });
-                }
+                user.GetInfo();
             }
-            Console.WriteLine($"[Файл] Данные загружены из {fileName}. Найдено: {lines.Length}");
         }
+
+        // --- ДЕНЬ 6-7: РАБОТА С POSTGRESQL ---
+
+        public void InitializeDatabase()
+        {
+            try
+            {
+                using (var conn = new NpgsqlConnection(connString))
+                {
+                    conn.Open();
+                    string sql = @"
+                        CREATE TABLE IF NOT EXISTS Users (
+                            Id SERIAL PRIMARY KEY,
+                            Name TEXT NOT NULL,
+                            Age INT NOT NULL,
+                            Role TEXT
+                        );";
+
+                    using (var cmd = new NpgsqlCommand(sql, conn))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                Console.WriteLine("[БД] Подключение успешно! Таблица Users готова.");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Ошибка БД] Не удалось подключиться: {ex.Message}");
+            }
+        }
+
+        public void SaveToDatabase()
+        {
+            try
+            {
+                using (var conn = new NpgsqlConnection(connString))
+                {
+                    conn.Open();
+                    
+                    using (var truncateCmd = new NpgsqlCommand("TRUNCATE TABLE Users", conn))
+                    {
+                        truncateCmd.ExecuteNonQuery();
+                    }
+
+                    foreach (var user in _users)
+                    {
+                        string sql = "INSERT INTO Users (Name, Age, Role) VALUES (@n, @a, @r)";
+                        using (var cmd = new NpgsqlCommand(sql, conn))
+                        {
+                            cmd.Parameters.AddWithValue("n", user.Name);
+                            cmd.Parameters.AddWithValue("a", user.Age);
+                            cmd.Parameters.AddWithValue("r", user.GetType().Name);
+                            cmd.ExecuteNonQuery();
+                        }
+                    }
+                }
+                Console.WriteLine("[БД] Все данные успешно перенесены в PostgreSQL!");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Ошибка БД] Ошибка сохранения: {ex.Message}");
+            }
+        }
+
+        public void SaveToFile(string fileName) {  }
+        public void LoadFromFile(string fileName) {  }
     }
 }
-
-
