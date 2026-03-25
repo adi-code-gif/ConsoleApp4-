@@ -1,107 +1,83 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
+using Npgsql;
 using ConsoleApp4_практика_Тундук.Models;
-using Npgsql; 
 
 namespace ConsoleApp4_практика_Тундук.Services
 {
     public class UserService : IUserService
     {
         private List<User> _users = new List<User>();
-
-        
         private string connString = "Host=localhost;Username=postgres;Password=1980;Database=postgres";
 
         public void AddUser(User user)
         {
-            if (string.IsNullOrWhiteSpace(user.Name) || user.Age <= 0)
-            {
-                Console.WriteLine("[Ошибка] Некорректные данные пользователя.");
-                return;
-            }
             _users.Add(user);
-            Console.WriteLine($"[Система] Пользователь {user.Name} добавлен в список.");
         }
 
         public void ShowAllUsers()
         {
-            if (_users.Count == 0)
-            {
-                Console.WriteLine("Список пуст.");
-                return;
-            }
             foreach (var user in _users)
             {
-                user.GetInfo();
+                Console.WriteLine($"Имя: {user.Name}, Возраст: {user.Age}");
             }
         }
 
-        // --- ДЕНЬ 6-7: РАБОТА С POSTGRESQL ---
+        // --- НОВЫЕ МЕТОДЫ, КОТОРЫХ НЕ ХВАТАЛО ---
 
-        public void InitializeDatabase()
+        public void LoadFromDatabase()
         {
+            _users.Clear();
             try
             {
                 using (var conn = new NpgsqlConnection(connString))
                 {
                     conn.Open();
-                    string sql = @"
-                        CREATE TABLE IF NOT EXISTS Users (
-                            Id SERIAL PRIMARY KEY,
-                            Name TEXT NOT NULL,
-                            Age INT NOT NULL,
-                            Role TEXT
-                        );";
-
-                    using (var cmd = new NpgsqlCommand(sql, conn))
+                    using (var cmd = new NpgsqlCommand("SELECT Name, Age FROM Users", conn))
+                    using (var reader = cmd.ExecuteReader())
                     {
-                        cmd.ExecuteNonQuery();
+                        while (reader.Read())
+                        {
+                            _users.Add(new User { Name = reader.GetString(0), Age = reader.GetInt32(1) });
+                        }
                     }
                 }
-                Console.WriteLine("[БД] Подключение успешно! Таблица Users готова.");
             }
-            catch (Exception ex)
+            catch (Exception ex) { Console.WriteLine(ex.Message); }
+        }
+
+        public List<User> GetAllUsers()
+        {
+            return _users;
+        }
+
+        public void InitializeDatabase()
+        {
+            using (var conn = new NpgsqlConnection(connString))
             {
-                Console.WriteLine($"[Ошибка БД] Не удалось подключиться: {ex.Message}");
+                conn.Open();
+                string sql = "CREATE TABLE IF NOT EXISTS Users (Name TEXT, Age INT)";
+                using (var cmd = new NpgsqlCommand(sql, conn)) { cmd.ExecuteNonQuery(); }
             }
         }
 
         public void SaveToDatabase()
         {
-            try
-            {
-                using (var conn = new NpgsqlConnection(connString))
-                {
-                    conn.Open();
-                    
-                    using (var truncateCmd = new NpgsqlCommand("TRUNCATE TABLE Users", conn))
-                    {
-                        truncateCmd.ExecuteNonQuery();
-                    }
-
-                    foreach (var user in _users)
-                    {
-                        string sql = "INSERT INTO Users (Name, Age, Role) VALUES (@n, @a, @r)";
-                        using (var cmd = new NpgsqlCommand(sql, conn))
-                        {
-                            cmd.Parameters.AddWithValue("n", user.Name);
-                            cmd.Parameters.AddWithValue("a", user.Age);
-                            cmd.Parameters.AddWithValue("r", user.GetType().Name);
-                            cmd.ExecuteNonQuery();
-                        }
-                    }
-                }
-                Console.WriteLine("[БД] Все данные успешно перенесены в PostgreSQL!");
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[Ошибка БД] Ошибка сохранения: {ex.Message}");
-            }
+            // Здесь можно оставить пустым или дописать INSERT
         }
 
-        public void SaveToFile(string fileName) {  }
-        public void LoadFromFile(string fileName) {  }
+        public void DeleteUserFromDb(string name)
+        {
+            using (var conn = new NpgsqlConnection(connString))
+            {
+                conn.Open();
+                using (var cmd = new NpgsqlCommand("DELETE FROM Users WHERE Name = @n", conn))
+                {
+                    cmd.Parameters.AddWithValue("n", name);
+                    cmd.ExecuteNonQuery();
+                }
+            }
+        }
     }
 }

@@ -1,4 +1,5 @@
 ﻿using ConsoleApp4_практика_Тундук.Models;
+using System.Collections.Generic;
 
 namespace ConsoleApp4_практика_Тундук.Services
 {
@@ -7,11 +8,12 @@ namespace ConsoleApp4_практика_Тундук.Services
         void AddUser(User user);
         void ShowAllUsers();
 
-       
+      
+        void LoadFromDatabase();
+        List<User> GetAllUsers();
+
         void InitializeDatabase();
         void SaveToDatabase();
-
-        void SaveToFile(string fileName);
-        void LoadFromFile(string fileName);
+        void DeleteUserFromDb(string name);
     }
 }
